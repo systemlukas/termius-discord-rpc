@@ -2,7 +2,7 @@
 
 Shows what you're doing in [Termius](https://termius.com) on your Discord profile, without giving away your servers.
 
-![The window: a live preview, the settings, and a nickname for each server](docs/window.png)
+![The window: a live preview, the settings, and a nickname for each server](assets/window.png)
 
 ## What friends see
 
