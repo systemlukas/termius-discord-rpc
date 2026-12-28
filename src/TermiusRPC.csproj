@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>TermiusRPC</AssemblyName>
+    <RootNamespace>TermiusRpc</RootNamespace>
+    <Version>2.0.0</Version>
+    <ApplicationIcon>..\assets\icon.ico</ApplicationIcon>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
+    <EmbeddedResource Include="..\assets\icon.png" LogicalName="icon.png" />
+    <InternalsVisibleTo Include="TermiusRPC.Tests" />
+  </ItemGroup>
+</Project>

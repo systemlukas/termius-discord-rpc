@@ -1,78 +1,56 @@
 # Termius Discord Rich Presence
 
-Privacy-first Discord Rich Presence for Termius. Native apps for macOS, Windows, and Linux.
+Shows what you're doing in [Termius](https://termius.com) on your Discord profile, without giving away your servers.
 
-## Features
+![The window: a live preview, the settings, and a nickname for each server](docs/window.png)
 
-- Shows your Termius activity in Discord automatically
-- **SSH sessions**: displays `SSH to <host>` (never shows raw IPs)
-- **SFTP**: displays `Browsing in SFTP`
-- **Idle**: shows when Termius is open but inactive
-- Clears presence when Termius is closed
-- System tray app with settings GUI
-- Zero setup: download, run, done
+## What friends see
 
-## Download
+| In Termius | On Discord |
+|---|---|
+| A server | Connected to *Homelab*, with a timer |
+| SFTP | Transferring files |
+| Local terminal or workspace | Local terminal / Working in a workspace |
+| Hosts, Keychain, Snippets, … | Browsing hosts, Managing keys, Browsing snippets, … |
+| Closed | Nothing |
 
-Grab the latest release for your platform from [GitHub Releases](https://github.com/systemlukas/termius-discord-rpc/releases).
+Give any server a nickname, or hide its name so friends only see "a server".
 
-| Platform | File | Requirements |
-|----------|------|--------------|
-| macOS | `TermiusRPC-macOS.zip` | macOS 13+ (Ventura) |
-| Windows | Coming soon | Windows 10+ |
-| Linux | Coming soon | Ubuntu 22.04+ |
+## Install
 
-## macOS
+Download `TermiusRPC-Setup.exe` from the [releases](https://github.com/systemlukas/termius-discord-rpc/releases) and run it. It needs 64-bit Windows 10 (version 2004 or newer) or Windows 11, and no administrator rights. It isn't code-signed, so Windows may warn about an unknown publisher.
 
-1. Download and unzip `TermiusRPC-macOS.zip`
-2. Move `TermiusRPC.app` to `/Applications`
-3. Double-click to run (right-click > Open on first launch if unsigned)
-4. A terminal icon appears in your menu bar
+The app lives in the tray. Discord must be running as a desktop app, with activity sharing turned on in its settings.
 
-### Permissions
-
-- **Screen Recording** (macOS 14+): Required to read Termius window titles. Grant in System Settings > Privacy & Security > Screen Recording.
-- Without this permission, the app can only detect if Termius is running (idle/closed), not what you're doing.
-
-### Settings
-
-Click the menu bar icon > Settings to configure:
-- **Start on login**: auto-launch at login
-- **Update interval**: how often to poll (1-60 seconds)
-- **Show hostname**: toggle hostname display in presence
-- **Show SFTP status**: toggle SFTP detection
-
-Config is stored in `~/Library/Application Support/TermiusRPC/config.json`.
+**Mac:** the older 1.0 app is still available under [v1.0.0](https://github.com/systemlukas/termius-discord-rpc/releases/tag/v1.0.0). The new version is planned for Mac and Linux.
 
 ## Privacy
 
-- No network calls except local Discord IPC (Unix socket)
-- No telemetry, analytics, or update checks
-- IP addresses are never displayed
-- Hostname display is configurable
-- Window titles are read locally and never transmitted
+- **Addresses:** a name that contains an IP address or domain is never shown. Friends see "a server" unless you set a nickname.
+- **Names:** other server names *are* shown until you hide them or turn off **Show server names**.
+- **Only the window title** of Termius is read, nothing you type and nothing on your servers.
+- **Network:** the app talks only to the Discord app on your PC. It makes no internet requests of its own.
+- **Stored on your PC:** settings and the names of servers you opened, in `%AppData%\TermiusRPC`.
 
-## Architecture
+## Build
 
-Three separate native apps sharing a common behavioral spec:
+Needs the [.NET 10 SDK](https://dotnet.microsoft.com/download) or newer.
 
-| Platform | Language | UI Framework | Window Detection |
-|----------|----------|-------------|-----------------|
-| macOS | Swift | SwiftUI MenuBarExtra | CGWindowListCopyWindowInfo |
-| Windows | C# / .NET 8 | WPF + NotifyIcon | UIAutomation |
-| Linux | Go | GTK3 + AppIndicator | X11 / Wayland |
-
-## Development
-
-### macOS
-
-```bash
-cd macos
-swift build        # build
-swift test         # run tests (36 tests)
-swift build -c release  # release build
+```powershell
+dotnet run --project src          # run it
+dotnet run --project tests        # run the tests
+powershell -ExecutionPolicy Bypass -File installer\build.ps1   # build dist\TermiusRPC-Setup.exe
 ```
+
+| File in `src` | What it does |
+|---|---|
+| `Tab.cs` | Reads the active tab from the window title, spots addresses |
+| `Presence.cs` | Decides what to show |
+| `DiscordClient.cs` | Talks to Discord, reconnects by itself |
+| `Settings.cs` | Settings and server nicknames |
+| `Platform.cs` | Finds the Termius window, autostart |
+| `App.cs`, `MainWindow.cs` | Tray icon and window |
 
 ## License
 
-MIT
+[MIT](LICENSE). Not affiliated with Termius or Discord.

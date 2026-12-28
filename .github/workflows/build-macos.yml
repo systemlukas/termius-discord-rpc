@@ -1,9 +1,7 @@
 name: Build macOS
 
+# The old Mac app, until the new one runs there too. Only started by hand.
 on:
-  push:
-    tags:
-      - 'v*'
   workflow_dispatch:
 
 jobs:

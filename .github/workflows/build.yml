@@ -1,0 +1,32 @@
+name: Build
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    permissions:
+      contents: write # to attach the installer to a release
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet run --project tests
+      - name: Build installer
+        shell: powershell
+        run: installer\build.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TermiusRPC-Setup
+          path: dist/TermiusRPC-Setup.exe
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/TermiusRPC-Setup.exe --generate-notes

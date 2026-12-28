@@ -6,8 +6,8 @@ xcuserdata/
 DerivedData/
 
 # .NET
-windows/bin/
-windows/obj/
+bin/
+obj/
 
 # Go
 linux/dist/
@@ -15,7 +15,6 @@ linux/dist/
 # Build artifacts
 dist/
 *.zip
-*.exe
 *.AppImage
 *.dmg
 
