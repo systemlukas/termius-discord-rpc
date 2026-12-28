@@ -173,7 +173,7 @@ sealed class DiscordClient : IAsyncDisposable
                 continue;
             }
             var folder = Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR") ?? Environment.GetEnvironmentVariable("TMPDIR") ?? "/tmp";
-            foreach (var sub in new[] { "", "app/com.discordapp.Discord", "snap.discord" })
+            foreach (var sub in new[] { "", "app/com.discordapp.Discord", "snap.discord", ".flatpak/dev.vencord.Vesktop/xdg-run" })
             {
                 var path = Path.Combine(folder, sub, $"discord-ipc-{i}");
                 if (!File.Exists(path)) continue;

@@ -19,6 +19,9 @@ sealed class MainWindow : Window
     readonly Border _dot = new() { Width = 9, Height = 9, CornerRadius = new(5), VerticalAlignment = VerticalAlignment.Center };
     readonly StackPanel _servers = new() { Spacing = 8 };
     readonly DispatcherTimer _clock;
+    readonly TextBlock _problemText = new() { TextWrapping = TextWrapping.Wrap };
+    readonly Button _problemButton = new();
+    readonly Border _problem;
 
     public MainWindow(Model model)
     {
@@ -34,6 +37,10 @@ sealed class MainWindow : Window
         var preview = new Grid { ColumnDefinitions = new("Auto,*"), ColumnSpacing = 14, Children = { icon, lines } };
         Grid.SetColumn(lines, 1);
 
+        _problemButton.Click += (_, _) => _model.Problem?.Fix?.Invoke();
+        _problem = Box(new StackPanel { Spacing = 10, Children = { _problemText, _problemButton } });
+        _problem.BorderBrush = Amber; _problem.BorderThickness = new(1);
+
         Content = new ScrollViewer
         {
             Content = new StackPanel
@@ -41,6 +48,7 @@ sealed class MainWindow : Window
                 Margin = new(20), Spacing = 10,
                 Children =
                 {
+                    _problem,
                     Heading("On your Discord profile"),
                     Box(preview),
                     new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new(4, 0, 0, 6), Children = { _dot, _status } },
@@ -62,6 +70,14 @@ sealed class MainWindow : Window
             },
         };
 
+        // Not every Linux desktop has a tray to quit from.
+        if (OperatingSystem.IsLinux())
+        {
+            var quit = new Button { Content = "Quit Termius RPC", Margin = new(0, 6, 0, 0) };
+            quit.Click += (_, _) => _model.Quit();
+            ((StackPanel)((ScrollViewer)Content).Content!).Children.Add(quit);
+        }
+
         ShowServers();
         Refresh();
         _clock = new(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) => Refresh());
@@ -72,6 +88,7 @@ sealed class MainWindow : Window
     /// <summary>One line on what is going on, also used by the tray icon.</summary>
     public static string Describe(Model m) =>
         !m.Discord.Connected ? m.Discord.Error is { } error ? "Discord says: " + error : "Waiting for Discord to start"
+        : m.Problem is not null ? "Can't read the Termius window"
         : m.Tab is null ? "Termius isn't open"
         : m.Presence is null ? "Not showing anything right now"
         : m.Discord.Error is { } refused ? "Discord says: " + refused
@@ -80,8 +97,12 @@ sealed class MainWindow : Window
     public void Refresh()
     {
         var p = _model.Presence;
+        _problem.IsVisible = _model.Problem is not null;
+        _problemText.Text = _model.Problem?.Text;
+        _problemButton.Content = _model.Problem?.Button;
+        _problemButton.IsVisible = _model.Problem?.Button is not null;
         _title.Text = p is null ? "Nothing shown" : "Termius";
-        Set(_details, p?.Details ?? (_model.Tab is null ? "Termius isn't open" : null));
+        Set(_details, p?.Details ?? (_model.Problem is not null ? "Can't read the Termius window" : _model.Tab is null ? "Termius isn't open" : null));
         Set(_state, p?.State);
         Set(_time, p?.Since is { } since ? (DateTimeOffset.UtcNow - since) is var t && t.TotalHours >= 1 ? $"{(int)t.TotalHours}:{t:mm\\:ss}" : $"{t:m\\:ss}" : null);
         _status.Text = _model.Discord.Connected && _model.Discord.Error is null ? "Connected to Discord" : Describe(_model);

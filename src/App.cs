@@ -18,12 +18,18 @@ static class Program
         {
             try { Directory.CreateDirectory(Settings.Folder); File.AppendAllText(Path.Combine(Settings.Folder, "error.log"), $"{DateTime.Now:u} {e.ExceptionObject}\n"); } catch (IOException) { }
         };
+        // For bug reports: what the app sees right now.
+        if (args is ["--check"])
+        {
+            var title = Platform.TermiusTitle(out var problem);
+            Console.WriteLine(title is null ? problem?.Text ?? "No Termius window found" : $"Window title: {title}");
+            return title is null ? 1 : 0;
+        }
         // A second start only brings up the window of the first one.
-        var first = true;
-        using var show = OperatingSystem.IsWindows() && App.SnapshotPath(args) is null ? new EventWaitHandle(false, EventResetMode.AutoReset, "TermiusRPC.Show", out first) : null;
-        if (show is not null && !first) { show.Set(); return 0; }
-        App.ShowRequested = show;
-        return AppBuilder.Configure<App>().UsePlatformDetect().StartWithClassicDesktopLifetime(args, ShutdownMode.OnExplicitShutdown);
+        if (App.SnapshotPath(args) is null && !Platform.ClaimSingleInstance(() => Dispatcher.UIThread.Post(() => (Application.Current as App)?.OpenWindow()))) return 0;
+        return AppBuilder.Configure<App>().UsePlatformDetect()
+            .With(new MacOSPlatformOptions { ShowInDock = false, DisableDefaultApplicationMenuItems = true })
+            .StartWithClassicDesktopLifetime(args, ShutdownMode.OnExplicitShutdown);
     }
 }
 
@@ -34,13 +40,14 @@ sealed class Model(Settings settings, DiscordClient discord)
     public DiscordClient Discord => discord;
     public Tab? Tab { get; set; }
     public Presence? Presence { get; set; }
+    public Problem? Problem { get; set; }
+    public Action Quit { get; set; } = () => { };
     public Action Changed { get; set; } = () => { };
 }
 
 sealed class App : Application
 {
     const string ClientId = "1417890882702540911";
-    public static EventWaitHandle? ShowRequested;
 
     Model _model = null!;
     Tracker _tracker = null!;
@@ -75,15 +82,17 @@ sealed class App : Application
         discord.Start();
         Update();
         DispatcherTimer.Run(() => { Update(); return true; }, TimeSpan.FromSeconds(2));
-        if (ShowRequested is { } request)
-            ThreadPool.RegisterWaitForSingleObject(request, (_, _) => Dispatcher.UIThread.Post(OpenWindow), null, -1, false);
+        // Opening the app again on a Mac.
+        if (OperatingSystem.IsMacOS() && this.TryGetFeature<IActivatableLifetime>() is { } mac)
+            mac.Activated += (_, e) => { if (e.Kind == ActivationKind.Reopen) OpenWindow(); };
         if (!args.Contains("--background")) OpenWindow();
         base.OnFrameworkInitializationCompleted();
     }
 
     void Update()
     {
-        _model.Tab = Tab.FromTitle(Platform.TermiusTitle());
+        _model.Tab = Tab.FromTitle(Platform.TermiusTitle(out var problem));
+        _model.Problem = problem;
         _model.Presence = _tracker.Update(_model.Tab, DateTimeOffset.UtcNow);
         _model.Discord.Show(_model.Presence);
         Refresh();
@@ -101,14 +110,16 @@ sealed class App : Application
         _status = new NativeMenuItem("Starting…") { IsEnabled = false };
         var open = new NativeMenuItem("Open"); open.Click += (_, _) => OpenWindow();
         var quit = new NativeMenuItem("Quit");
-        quit.Click += async (_, _) => { _tray!.IsVisible = false; await _model.Discord.DisposeAsync(); desktop.Shutdown(); };
+        _model.Quit = async () => { _tray!.IsVisible = false; await _model.Discord.DisposeAsync(); desktop.Shutdown(); };
+        quit.Click += (_, _) => _model.Quit();
         _tray = new TrayIcon { Icon = Icon(), ToolTipText = "Termius RPC", Menu = new NativeMenu { Items = { _status, new NativeMenuItemSeparator(), open, quit } } };
         _tray.Clicked += (_, _) => OpenWindow();
         TrayIcon.SetIcons(this, [_tray]);
     }
 
-    void OpenWindow()
+    public void OpenWindow()
     {
+        if (_model is null) return; // still starting
         if (_window is null)
         {
             _window = new MainWindow(_model) { Icon = Icon() };

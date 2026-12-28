@@ -1,7 +1,7 @@
 name: Build
 on:
   push:
-    branches: [main]
+    branches: [main, mac-linux]
     tags: ["v*"]
   pull_request:
 permissions:
@@ -9,8 +9,6 @@ permissions:
 jobs:
   windows:
     runs-on: windows-latest
-    permissions:
-      contents: write # to attach the installer to a release
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -22,11 +20,67 @@ jobs:
         run: installer\build.ps1
       - uses: actions/upload-artifact@v4
         with:
-          name: TermiusRPC-Setup
-          path: dist/TermiusRPC-Setup.exe
-      - name: Publish release
-        if: startsWith(github.ref, 'refs/tags/v')
-        shell: bash
-        env:
+          name: windows
+          path: dist/*
+
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet run --project tests
+      - name: Build packages
+        run: installer/build-linux.sh
+      - name: Install it and find a pretend Termius
+        run: |
+          sudo apt-get update -q && sudo apt-get install -qy xvfb openbox ./dist/*.deb
+          cat > try.sh <<'END'
+          openbox & sleep 1
+          python3 tests/fake-termius.py "Termius - Test Server" 60 & sleep 1
+          termius-rpc --check | tee /dev/stderr | grep -qx "Window title: Termius - Test Server"
+          export XDG_RUNTIME_DIR=$(mktemp -d) HOME=$(mktemp -d) # like a new user
+          python3 tests/fake-discord.py $XDG_RUNTIME_DIR/discord-ipc-0 20 > discord.log & sleep 1
+          termius-rpc --background & sleep 10
+          termius-rpc; kill $!; cat discord.log
+          grep -q "shows: Connected to Test Server" discord.log
+          END
+          xvfb-run bash -eo pipefail try.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: dist/*
+
+  macos:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet run --project tests
+      - name: Build disk images
+        run: installer/build-macos.sh
+      - name: Start it and find a pretend Termius
+        run: installer/try-macos.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: macos
+          path: dist/*
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, linux, macos]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/TermiusRPC-Setup.exe --generate-notes
+        run: gh release create "$GITHUB_REF_NAME" dist/*.exe dist/*.deb dist/*.tar.gz dist/*.dmg --repo "$GITHUB_REPOSITORY" --generate-notes

@@ -19,7 +19,9 @@ sealed class Settings
     static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
     string? _path;
 
-    public static string Folder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TermiusRPC");
+    public static string Folder => Path.Combine(ConfigFolder, "TermiusRPC");
+    /// <summary>.NET returns an empty path if the folder doesn't exist yet, as for a new Linux user, unless told to create it.</summary>
+    public static string ConfigFolder => Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.Create);
 
     public static Settings Load(string path)
     {
