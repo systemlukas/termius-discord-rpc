@@ -27,7 +27,10 @@ static class Program
         }
         // A second start only brings up the window of the first one.
         if (App.SnapshotPath(args) is null && !Platform.ClaimSingleInstance(() => Dispatcher.UIThread.Post(() => (Application.Current as App)?.OpenWindow()))) return 0;
-        return AppBuilder.Configure<App>().UsePlatformDetect()
+        var app = AppBuilder.Configure<App>().UsePlatformDetect();
+        // The picture is also made on build machines without a graphics card.
+        if (App.SnapshotPath(args) is not null) app = app.With(new AvaloniaNativePlatformOptions { RenderingMode = [AvaloniaNativeRenderingMode.Software] });
+        return app
             .With(new MacOSPlatformOptions { ShowInDock = false, DisableDefaultApplicationMenuItems = true })
             .StartWithClassicDesktopLifetime(args, ShutdownMode.OnExplicitShutdown);
     }
@@ -66,7 +69,6 @@ sealed class App : Application
 
     public override void OnFrameworkInitializationCompleted()
     {
-        Step("ready");
         if (ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime desktop) return;
         var args = desktop.Args ?? [];
         if (SnapshotPath(args) is { } path) { Snapshot(path, desktop); return; }
@@ -92,7 +94,6 @@ sealed class App : Application
 
     void Update()
     {
-        Step("update");
         _model.Tab = Tab.FromTitle(Platform.TermiusTitle(out var problem));
         _model.Problem = problem;
         _model.Presence = _tracker.Update(_model.Tab, DateTimeOffset.UtcNow);
@@ -122,7 +123,7 @@ sealed class App : Application
     static void Exit(IClassicDesktopStyleApplicationLifetime desktop)
     {
         desktop.Shutdown();
-        // On a Mac, the app would otherwise only stop at the next click or key press.
+        // On a Mac, the app may otherwise only stop at the next click or key press.
         if (OperatingSystem.IsMacOS()) Environment.Exit(0);
     }
 
@@ -143,26 +144,23 @@ sealed class App : Application
     static WindowIcon Icon() { using var s = IconFile(); return new(s); }
 
     /// <summary>Renders the window with sample data to a picture, for the README and for checking the look.</summary>
-    static void Step(string text) { if (Environment.GetEnvironmentVariable("TERMIUSRPC_STEPS") is not null) Console.Error.WriteLine($"step {Environment.TickCount64 % 100000}: {text}"); }
-
     static void Snapshot(string path, IClassicDesktopStyleApplicationLifetime desktop)
     {
         var settings = new Settings { Servers = { ["10.0.0.5"] = new() { Nickname = "Homelab" }, ["Client X"] = new() { Hidden = true }, ["Mailserver"] = new(), ["db.example.com"] = new() } };
         var model = new Model(settings, new DiscordClient(ClientId) { Connected = true }) { Tab = Tab.FromTitle("Termius - 10.0.0.5") };
         model.Presence = new Tracker(settings).Update(model.Tab, DateTimeOffset.UtcNow.AddMinutes(-12).AddSeconds(-34));
         var window = new MainWindow(model) { Position = new(-5000, 0), WindowStartupLocation = WindowStartupLocation.Manual, ShowActivated = false, ShowInTaskbar = false };
-        Step("show");
         window.Show();
-        Step("shown");
-        Dispatcher.UIThread.Post(() => Step("posted job ran"));
         DispatcherTimer.RunOnce(() =>
         {
-            Step("timer ran");
-            var size = window.ClientSize;
-            using var picture = new RenderTargetBitmap(new PixelSize((int)(size.Width * 2), (int)(size.Height * 2)), new Vector(192, 192));
-            picture.Render(window);
-            Step("rendered");
-            using (var file = File.Create(path)) picture.Save(file, new PngBitmapEncoderOptions());
+            try
+            {
+                var size = window.ClientSize;
+                using var picture = new RenderTargetBitmap(new PixelSize((int)(size.Width * 2), (int)(size.Height * 2)), new Vector(192, 192));
+                picture.Render(window);
+                using (var file = File.Create(path)) picture.Save(file, new PngBitmapEncoderOptions());
+            }
+            catch (Exception e) { Console.Error.WriteLine(e); Environment.Exit(1); }
             Exit(desktop);
         }, TimeSpan.FromSeconds(1));
     }
