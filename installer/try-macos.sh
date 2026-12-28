@@ -4,7 +4,7 @@ set -euo pipefail
 arch=$1
 cd "$(dirname "$0")/.."
 # If something hangs, say where: the last commands, and what the app is doing right now.
-exec 5> trace.log; BASH_XTRACEFD=5; PS4='+$SECONDS '; set -x 2>/dev/null || true
+exec 2> trace.log; PS4='+$SECONDS '; set -x
 publish() { echo; echo "::error title=$1::$(tail -${3:-40} "$2" | cut -c1-220 | awk '{printf "%s%%0A", $0}')"; }
 (
   sleep 90
@@ -13,8 +13,9 @@ publish() { echo; echo "::error title=$1::$(tail -${3:-40} "$2" | cut -c1-220 | 
   for id in $(pgrep -x TermiusRPC); do sample $id 1 -file sample.log >/dev/null 2>&1; grep -A45 'Call graph' sample.log > top.log; publish "App $id" top.log 45; done
   pkill -9 -x TermiusRPC; pkill -9 -x Termius; kill -9 $$
 ) & watchdog=$!
-trap 'pkill -P $watchdog; kill $watchdog 2>/dev/null; pkill -9 -x TermiusRPC; pkill -9 -x Termius; true' EXIT
+trap '[ $? = 0 ] || publish "Failed at" trace.log 25; pkill -P $watchdog; kill $watchdog 2>/dev/null; pkill -9 -x TermiusRPC; pkill -9 -x Termius; true' EXIT
 note() { echo "::notice title=macOS $arch::$*"; }
+mkdir -p bin/mnt
 hdiutil attach -quiet -nobrowse -mountpoint bin/mnt dist/TermiusRPC-macos-$1.dmg
 cp -R bin/mnt/TermiusRPC.app bin/TermiusRPC.app
 hdiutil detach -quiet bin/mnt
