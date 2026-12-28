@@ -1,7 +1,7 @@
 name: Build
 on:
   push:
-    branches: [main, mac-linux]
+    branches: [main]
     tags: ["v*"]
   pull_request:
 concurrency:
@@ -56,15 +56,10 @@ jobs:
           path: dist/*
 
   macos:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { arch: arm64, runner: macos-latest }
-          - { arch: x64, runner: macos-15-intel, build: arm64 x64 } # Apple Silicon machines are often busy
-    runs-on: ${{ matrix.runner }}
+    runs-on: macos-15-intel
     timeout-minutes: 20
-    steps:
+    env: { ARCH: x64, BUILD: arm64 x64 }
+    steps: &mac
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
@@ -77,22 +72,29 @@ jobs:
       - name: Build disk images
         run: |
           set -o pipefail
-          installer/build-macos.sh "${{ matrix.build || matrix.arch }}" 2>&1 | tee build.log || {
+          installer/build-macos.sh "$BUILD" 2>&1 | tee build.log || {
             echo; echo "::error title=Disk images::$(tail -25 build.log | cut -c1-300 | awk '{printf "%s%%0A", $0}')"; exit 1; }
           grep -i 'hdiutil: create failed' build.log | sed 's/^/::notice title=Retried::/' || true
       - name: Start it and find a pretend Termius
         timeout-minutes: 4
-        run: installer/try-macos.sh ${{ matrix.arch }}
+        run: installer/try-macos.sh $ARCH
       - name: Send the screenshot as messages
         if: always()
         run: |
           sips -s format jpeg -s formatOptions 35 -Z 700 dist/screen-macos-*.png --out screen.jpg
-          base64 -i screen.jpg | tr -d '\n' | fold -w 4000 | head -10 | awk '{printf "\n::notice title=Screen ${{ matrix.arch }} %02d::%s\n", NR, $0}'
+          base64 -i screen.jpg | tr -d '\n' | fold -w 4000 | head -10 | awk '{printf "\n::notice title=Screen ${{ env.ARCH }} %02d::%s\n", NR, $0}'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: macos-${{ matrix.arch }}
+          name: macos-${{ env.ARCH }}
           path: dist/*
+
+  # A release doesn't wait for this one, because GitHub often has no Apple Silicon machine free. The Intel one builds both versions.
+  macos-arm64:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    env: { ARCH: arm64, BUILD: arm64 }
+    steps: *mac
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
@@ -105,6 +107,17 @@ jobs:
         with:
           path: dist
           merge-multiple: true
+          pattern: "{windows,linux,macos-x64}"
       - env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/*.exe dist/*.deb dist/*.tar.gz dist/*.dmg --repo "$GITHUB_REPOSITORY" --generate-notes
+          NOTES: |
+            | System | Download |
+            |---|---|
+            | Windows 10 or 11 | `TermiusRPC-Setup.exe` |
+            | Mac with Apple Silicon, macOS 14 or newer | `TermiusRPC-macos-arm64.dmg` |
+            | Mac with Intel, macOS 14 or newer | `TermiusRPC-macos-x64.dmg` |
+            | Debian, Ubuntu | `termius-rpc_*_amd64.deb` |
+            | Other Linux, 64-bit | `TermiusRPC-linux-x64.tar.gz` |
+
+            The apps aren't signed, so Windows and macOS warn at the first start. The [readme](https://github.com/systemlukas/termius-discord-rpc#install) explains how to allow them, and which permission the Mac version needs.
+        run: gh release create "$GITHUB_REF_NAME" dist/*.exe dist/*.deb dist/*.tar.gz dist/*.dmg --repo "$GITHUB_REPOSITORY" --generate-notes --notes "$NOTES"
