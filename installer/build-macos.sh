@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds dist/TermiusRPC-macos-{arm64,x64}.dmg. Needs a Mac and the .NET 10 SDK or newer.
+# Builds dist/TermiusRPC-macos-{arm64,x64}.dmg, or only the one given: build-macos.sh arm64. Needs a Mac and the .NET 10 SDK or newer.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' src/TermiusRPC.csproj)
@@ -10,7 +10,7 @@ for size in 16 32 128 256; do sips -z $size $size assets/icon.png --out $icons/i
 for size in 16 32 128; do sips -z $((size * 2)) $((size * 2)) assets/icon.png --out $icons/icon_${size}x$size@2x.png >/dev/null; done
 iconutil -c icns $icons -o bin/icon.icns
 
-for arch in arm64 x64; do
+for arch in ${1:-arm64 x64}; do
   root=bin/macos-$arch
   app=$root/TermiusRPC.app/Contents
   rm -rf $root; mkdir -p $app/Resources
