@@ -8,7 +8,7 @@ namespace TermiusRpc;
 /// <summary>Runs the client against a stand-in for Discord on a private pipe.</summary>
 public class DiscordClientTests
 {
-    readonly string _name = "termiusrpc-test-" + Guid.NewGuid();
+    readonly string _name = $"rpc{Random.Shared.NextInt64():x}";
     static CancellationToken Limit => new CancellationTokenSource(TimeSpan.FromSeconds(10)).Token;
 
     DiscordClient Client() => new("42", async stop =>
