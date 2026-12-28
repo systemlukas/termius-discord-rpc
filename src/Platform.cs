@@ -100,7 +100,17 @@ static partial class Platform
         var address = new UnixDomainSocketEndPoint(path);
         using (var other = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified))
         {
-            try { other.Connect(address); return false; } catch (SocketException) { }
+            var connected = false;
+            try
+            {
+                other.Connect(address);
+                connected = true;
+                // Hanging up before the first copy has answered can make it miss the call. It answers by closing.
+                other.ReceiveTimeout = 2000;
+                other.Receive(new byte[1]);
+            }
+            catch (SocketException) { }
+            if (connected) return false;
         }
         File.Delete(path); // left over from a crash
         var socket = _showSocket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);

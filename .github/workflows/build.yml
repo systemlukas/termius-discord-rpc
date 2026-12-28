@@ -4,6 +4,9 @@ on:
     branches: [main, mac-linux]
     tags: ["v*"]
   pull_request:
+concurrency:
+  group: ${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
