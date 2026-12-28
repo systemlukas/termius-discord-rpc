@@ -38,5 +38,10 @@ END
   codesign --force --deep --sign - $root/TermiusRPC.app
   codesign --verify --deep --strict $root/TermiusRPC.app
   ln -s /Applications $root/Applications
-  hdiutil create -quiet -ov -volname "Termius RPC" -srcfolder $root -format UDZO dist/TermiusRPC-macos-$arch.dmg
+  # Now and then this fails with "Resource busy" while macOS is still looking at the new files.
+  for try in 1 2 3 4 5; do
+    hdiutil create -ov -volname "Termius RPC" -srcfolder $root -format UDZO dist/TermiusRPC-macos-$arch.dmg && break
+    [ $try -lt 5 ] || exit 1
+    sleep 5
+  done
 done

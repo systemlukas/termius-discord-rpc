@@ -75,7 +75,11 @@ jobs:
           dotnet run --project tests 2>&1 | tee tests.log || {
             echo; echo "::error title=Tests::$(grep -vE '^ *$' tests.log | tail -40 | cut -c1-300 | awk '{printf "%s%%0A", $0}')"; exit 1; }
       - name: Build disk images
-        run: installer/build-macos.sh "${{ matrix.build || matrix.arch }}"
+        run: |
+          set -o pipefail
+          installer/build-macos.sh "${{ matrix.build || matrix.arch }}" 2>&1 | tee build.log || {
+            echo; echo "::error title=Disk images::$(tail -25 build.log | cut -c1-300 | awk '{printf "%s%%0A", $0}')"; exit 1; }
+          grep -i 'hdiutil: create failed' build.log | sed 's/^/::notice title=Retried::/' || true
       - name: Start it and find a pretend Termius
         timeout-minutes: 4
         run: installer/try-macos.sh ${{ matrix.arch }}
