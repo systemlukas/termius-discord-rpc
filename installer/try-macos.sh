@@ -39,9 +39,9 @@ sleep 10
 limited 10 second.log $exe || fail "Second start" second.log
 sleep 2
 kill -0 $app || fail "App ended" app.log
+swift tests/windows.swift > windows.log 2>&1; say notice "Windows" windows.log
+grep -qE '^Termius RPC \| layer 0 \| visible 1 .*Width = [1-9][0-9]{2}' windows.log || fail "No visible window" windows.log
 screencapture -x dist/screen-macos-$arch.png & sleep 3
-# Small enough to look at in the build's messages.
-sips -s format jpeg -s formatOptions 45 -Z 760 dist/screen-macos-$arch.png --out screen.jpg >/dev/null 2>&1 && echo "::notice title=Screen $arch::$(base64 -i screen.jpg | tr -d '\n')"
 kill $app; sleep 2; kill -9 $app $termius 2>/dev/null
 say notice "App" app.log; say notice "Discord" discord.log
 if grep -q 'Window title' check.log; then expected="Connected to Test Server"; else expected=hello; fi

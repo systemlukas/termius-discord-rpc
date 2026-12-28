@@ -149,7 +149,9 @@ sealed class App : Application
         var settings = new Settings { Servers = { ["10.0.0.5"] = new() { Nickname = "Homelab" }, ["Client X"] = new() { Hidden = true }, ["Mailserver"] = new(), ["db.example.com"] = new() } };
         var model = new Model(settings, new DiscordClient(ClientId) { Connected = true }) { Tab = Tab.FromTitle("Termius - 10.0.0.5") };
         model.Presence = new Tracker(settings).Update(model.Tab, DateTimeOffset.UtcNow.AddMinutes(-12).AddSeconds(-34));
-        var window = new MainWindow(model) { Position = new(-5000, 0), WindowStartupLocation = WindowStartupLocation.Manual, ShowActivated = false, ShowInTaskbar = false };
+        var window = new MainWindow(model);
+        // Out of sight, except on a Mac, where the window would get no size there.
+        if (!OperatingSystem.IsMacOS()) { window.Position = new(-5000, 0); window.WindowStartupLocation = WindowStartupLocation.Manual; window.ShowActivated = window.ShowInTaskbar = false; }
         window.Show();
         DispatcherTimer.RunOnce(() =>
         {

@@ -83,6 +83,11 @@ jobs:
       - name: Start it and find a pretend Termius
         timeout-minutes: 4
         run: installer/try-macos.sh ${{ matrix.arch }}
+      - name: Send the screenshot as messages
+        if: always()
+        run: |
+          sips -s format jpeg -s formatOptions 35 -Z 700 dist/screen-macos-*.png --out screen.jpg
+          base64 -i screen.jpg | tr -d '\n' | fold -w 4000 | head -10 | awk '{printf "\n::notice title=Screen ${{ matrix.arch }} %02d::%s\n", NR, $0}'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
