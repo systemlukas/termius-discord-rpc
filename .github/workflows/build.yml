@@ -57,7 +57,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { arch: arm64, runner: macos-15 }
+          - { arch: arm64, runner: macos-latest }
           - { arch: x64, runner: macos-15-intel }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
@@ -66,7 +66,11 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
-      - run: dotnet run --project tests
+      - name: Test
+        run: |
+          set -o pipefail
+          dotnet run --project tests 2>&1 | tee tests.log || {
+            echo "::error title=Tests::$(grep -vE '^ *$' tests.log | tail -40 | cut -c1-300 | awk '{printf "%s%%0A", $0}')"; exit 1; }
       - name: Build disk image
         run: installer/build-macos.sh ${{ matrix.arch }}
       - name: Start it and find a pretend Termius
