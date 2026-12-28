@@ -70,7 +70,7 @@ jobs:
         run: |
           set -o pipefail
           dotnet run --project tests 2>&1 | tee tests.log || {
-            echo "::error title=Tests::$(grep -vE '^ *$' tests.log | tail -40 | cut -c1-300 | awk '{printf "%s%%0A", $0}')"; exit 1; }
+            echo; echo "::error title=Tests::$(grep -vE '^ *$' tests.log | tail -40 | cut -c1-300 | awk '{printf "%s%%0A", $0}')"; exit 1; }
       - name: Build disk image
         run: installer/build-macos.sh ${{ matrix.arch }}
       - name: Start it and find a pretend Termius
