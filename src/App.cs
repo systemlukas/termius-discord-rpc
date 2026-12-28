@@ -110,11 +110,18 @@ sealed class App : Application
         _status = new NativeMenuItem("Starting…") { IsEnabled = false };
         var open = new NativeMenuItem("Open"); open.Click += (_, _) => OpenWindow();
         var quit = new NativeMenuItem("Quit");
-        _model.Quit = async () => { _tray!.IsVisible = false; await _model.Discord.DisposeAsync(); desktop.Shutdown(); };
+        _model.Quit = async () => { _tray!.IsVisible = false; await _model.Discord.DisposeAsync(); Exit(desktop); };
         quit.Click += (_, _) => _model.Quit();
         _tray = new TrayIcon { Icon = Icon(), ToolTipText = "Termius RPC", Menu = new NativeMenu { Items = { _status, new NativeMenuItemSeparator(), open, quit } } };
         _tray.Clicked += (_, _) => OpenWindow();
         TrayIcon.SetIcons(this, [_tray]);
+    }
+
+    static void Exit(IClassicDesktopStyleApplicationLifetime desktop)
+    {
+        desktop.Shutdown();
+        // On a Mac, the app would otherwise only stop at the next click or key press.
+        if (OperatingSystem.IsMacOS()) Environment.Exit(0);
     }
 
     public void OpenWindow()
@@ -147,7 +154,7 @@ sealed class App : Application
             using var picture = new RenderTargetBitmap(new PixelSize((int)(size.Width * 2), (int)(size.Height * 2)), new Vector(192, 192));
             picture.Render(window);
             using (var file = File.Create(path)) picture.Save(file, new PngBitmapEncoderOptions());
-            desktop.Shutdown();
+            Exit(desktop);
         }, TimeSpan.FromSeconds(1));
     }
 }

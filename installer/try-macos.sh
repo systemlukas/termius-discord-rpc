@@ -8,7 +8,7 @@ exec 2> trace.log; PS4='+$SECONDS '; set -x
 publish() { echo; echo "::error title=$1::$(tail -${3:-40} "$2" | cut -c1-220 | awk '{printf "%s%%0A", $0}')"; }
 (
   sleep 90
-  publish "Stuck at" trace.log 15
+  ls -la dist >&2; publish "Stuck at" trace.log 25
   ps -axo pid,etime,stat,command | grep -E 'Termius|hdiutil|swiftc|screencapture|fake-' | grep -v grep > ps.log; publish Processes ps.log
   for id in $(pgrep -x TermiusRPC); do sample $id 1 -file sample.log >/dev/null 2>&1; grep -A45 'Call graph' sample.log > top.log; publish "App $id" top.log 45; done
   pkill -9 -x TermiusRPC; pkill -9 -x Termius; kill -9 $$
